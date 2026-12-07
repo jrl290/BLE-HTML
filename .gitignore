@@ -1,0 +1,8 @@
+.pio/
+examples/*/src/page.html.gz
+tools/macos-test/BLETest.app/
+.DS_Store
+# local only: editor launch config, test output
+.claude/
+tools/macos-test/out
+tools/macos-test/out.txt

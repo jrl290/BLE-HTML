@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BLE-HTML hello</title>
+<style>
+  :root { --bg: #fbfbfd; --fg: #1d2330; --muted: #5d6573; --line: #c8ccd6; --field: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15171c; --fg: #e6e8ee; --muted: #9aa2b1; --line: #3a3f4b; --field: #23262e; }
+  }
+  body { font: 15px/1.45 system-ui, sans-serif; margin: 16px; color: var(--fg); background: var(--bg); }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  #status { color: var(--muted); margin-bottom: 14px; }
+  .row { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+  input { flex: 1; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; color: inherit; background: var(--field); }
+  button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 6px; font: inherit; color: inherit; background: var(--field); }
+  #log { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; margin-top: 12px; }
+</style>
+</head>
+<body>
+<h1 id="name">BLE-HTML hello</h1>
+<div id="status">connecting</div>
+<div class="row">
+  <button id="on">LED on</button>
+  <button id="off">LED off</button>
+</div>
+<form id="form" class="row">
+  <input id="text" placeholder="Text for the device" autocomplete="off">
+  <button>Send</button>
+</form>
+<div id="log"></div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const log = (line) => { $('log').textContent = line + '\n' + $('log').textContent; };
+  const show = () => {
+    if (blehtml.info) $('name').textContent = blehtml.info.name;
+    $('status').textContent = blehtml.connected ? 'connected' : 'disconnected';
+  };
+  blehtml.onstatus = show;
+  blehtml.onmessage = (bytes) => { show(); log('device: ' + new TextDecoder().decode(bytes)); };
+  $('on').onclick = () => blehtml.send('led on');
+  $('off').onclick = () => blehtml.send('led off');
+  $('form').onsubmit = (e) => {
+    e.preventDefault();
+    if (!$('text').value) return;
+    blehtml.send($('text').value);
+    log('page: ' + $('text').value);
+    $('text').value = '';
+  };
+  setTimeout(show, 0);
+</script>
+</body>
+</html>
