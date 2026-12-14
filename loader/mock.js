@@ -6,7 +6,7 @@
 // Another page can be tested against a simulated device: index.html?mock&page=<url>&sim=<url> loads the
 // page from the first URL, and the module at the second answers the page's Channel messages. The module
 // exports message(text, send), which gets each message as text and calls send(text) for every reply,
-// and optionally name, the device name.
+// and optionally name, the device name, and tick(send), called every 5 s while the page is authorized.
 
 import { UUID, fragment, Reassembler, sha256hex } from './protocol.js';
 
@@ -157,7 +157,9 @@ class MockDevice extends EventTarget {
     for (const c of Object.values(this.chars)) c.notifying = false;
     clearInterval(this.ticker);
     this.ticker = setInterval(() => {
-      if (this.authorized && !this.sim) this.sendChannel(`uptime ${Math.round((Date.now() - this.bootTime) / 1000)} s`);
+      if (!this.authorized) return;
+      if (!this.sim) this.sendChannel(`uptime ${Math.round((Date.now() - this.bootTime) / 1000)} s`);
+      else if (this.sim.tick) this.sim.tick((text) => this.sendChannel(text));
     }, 5000);
   }
 

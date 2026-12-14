@@ -21,6 +21,7 @@ The protocol is in [SPEC.md](SPEC.md).
 | `tools/pack.py` | Gzips a page reproducibly (no timestamp, so the same page keeps the same SHA-256). |
 | `tools/pack_loader.py` | Embeds the loader in the component (`loader_files.c`) for the Wi-Fi route. Run it after changing the loader; `--check` tells whether it is needed. |
 | `tools/wifi-sim.mjs` | A simulated device on the Wi-Fi route (Node), for testing the loader's Wi-Fi mode in a browser. |
+| `ios/` | The iPhone and iPad app: the loader in a web view, with Web Bluetooth supplied through CoreBluetooth (`web-bluetooth.js`, `BluetoothBridge.swift`). |
 | `tools/macos-test/` | A Mac app (CoreBluetooth, no browser) that checks a device: Info, bundle and SHA-256, refusals before authorization, and optionally a failed PIN check. |
 
 ## Trying the loader without hardware
@@ -41,7 +42,9 @@ python3 tools/serve.py 8471 --dev path/to/page
 ```
 
 `http://localhost:8471/?mock&page=/dev/index.html&sim=/dev/sim.js` loads `index.html` as the bundle, and
-`sim.js` answers its Channel messages: it exports `message(text, send)`, and optionally `name`. A query
+`sim.js` answers its Channel messages: it exports `message(text, send)`, and optionally `name` and
+`tick(send)` (called every 5 s once the page is authorized). The hello example has one:
+`python3 tools/serve.py 8471 --dev examples/esp32s3-hello/page`. A query
 for the simulator goes inside the `sim` value, encoded (`sim=/dev/sim.js%3Ftype%3D18`).
 
 Wi-Fi mode, against a simulated device that answers the same HTTP requests as the firmware:
@@ -62,8 +65,48 @@ so edits show up on reload.
 
 Browsers: Chrome and Edge on Windows, macOS and ChromeOS, and Chrome on Android. Brave has Web Bluetooth
 switched off until "Web Bluetooth API" is enabled in brave://flags. Safari and Firefox have no
-Web Bluetooth, and every browser on iOS uses Safari's engine, so iPhone and iPad need an app that wraps the
-loader in a web view.
+Web Bluetooth, and every browser on iOS uses Safari's engine, so iPhone and iPad use the app in `ios/`
+(below) or the Wi-Fi route.
+
+## iPhone and iPad app
+
+The app in `ios/` runs the loader in a web view and supplies `navigator.bluetooth` from CoreBluetooth. It
+carries its own copy of `loader/` and serves it at `blehtml://app/`, so it never loads anything from the
+network. The device page still runs in the loader's sandbox: the bridge answers only the loader's own frame,
+and refuses calls from any other frame or origin. The shim covers what the loader uses: `requestDevice`
+with service filters (the device list is a native sheet), GATT connect and disconnect, services and
+characteristics, reads, writes with and without response, notifications, and `gattserverdisconnected`.
+It needs iOS 16.4 or later (`DecompressionStream`).
+
+The Xcode project is generated from `ios/project.yml`:
+
+```bash
+brew install xcodegen
+```
+
+```bash
+cd ios && xcodegen
+```
+
+For signing, create `ios/Config/Local.xcconfig` (git-ignored) containing `DEVELOPMENT_TEAM = <team ID>`.
+A bundle ID belongs to one team, so under any team but the repository owner's add
+`PRODUCT_BUNDLE_IDENTIFIER = <an ID of your own>` too. Open `ios/BLEHTML.xcodeproj`, choose the iPhone or
+iPad, and run. The phone needs Developer Mode on (Settings > Privacy & Security).
+
+The simulator has no Bluetooth. Launched with `-mock`, the app uses the mock device instead (`-mock display`
+for the simulated screen), set under the scheme's Run > Arguments or from the command line:
+
+```bash
+xcrun simctl launch booted io.github.jrl290.blehtml -mock display
+```
+
+`-dev <folder>` runs a device page and its simulator from a folder on the Mac (as `tools/serve.py --dev`
+does), `-inject <file>` runs a script in the loader and the device page to tap through them, and
+`-screenshots` and `-demo-devices` set up App Store screenshots; `ios/BLEHTML/DevOptions.swift` lists them.
+`ios/AppStore/shots.js` is the script that took the store screenshots, and `ios/AppStore/caption.swift`
+adds their captions. These options exist only in Debug
+builds. Debug builds also print the loader's console
+warnings and errors to Xcode's console, and the web view can be inspected from Safari's Develop menu.
 
 ## Device side (ESP-IDF)
 
@@ -136,5 +179,9 @@ cd examples/esp32s3-hello && pio run
   PIN, the session ending, a second page taking over, a larger device page and its simulator). The
   firmware runs on an ESP32-S3-WROOM-1U board next to Bluetooth (Bluetooth still checked with `tools/macos-test`);
   not yet tried from a phone.
-- Not covered yet: signed bundles, storage for the device page, the iOS app, encryption on the Wi-Fi
-  route (SPEC.md section 10).
+- The iOS app in the simulator (iPhone 17, iOS 26.5) with the mock device: connect, PIN check, the
+  device page and its messages in both directions, a dropped link and a reconnect without a new PIN check.
+  Without `-mock` the native device list opens and reports that there is no Bluetooth. Not yet run on an
+  iPhone or iPad against a device.
+- Not covered yet: signed bundles, storage for the device page, encryption on the Wi-Fi route (SPEC.md
+  section 10).

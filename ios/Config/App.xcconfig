@@ -1,0 +1,6 @@
+PRODUCT_BUNDLE_IDENTIFIER = io.github.jrl290.blehtml
+
+// Signing: put "DEVELOPMENT_TEAM = <your team ID>" in Local.xcconfig next to this file. It is git-ignored,
+// so the team stays out of the repository. A bundle ID belongs to one team, so building under another
+// team also needs "PRODUCT_BUNDLE_IDENTIFIER = <an ID of your own>" there.
+#include? "Local.xcconfig"
